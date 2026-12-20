@@ -1,0 +1,71 @@
+{
+  "name": "zapp-desktop",
+  "productName": "Zapp",
+  "version": "1.0.0",
+  "description": "Zapp for Mac and Windows: receive and send photos, videos, files and links with nearby devices.",
+  "main": "src/main.js",
+  "author": "Sri Veerabhadra Karthik Mulugu",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "bonjour-service": "^1.4.4"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.zapp.desktop",
+    "productName": "Zapp",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Zapp finds your phone and other computers on this network to send and receive files.",
+        "NSBonjourServices": [
+          "_zapp._tcp"
+        ],
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

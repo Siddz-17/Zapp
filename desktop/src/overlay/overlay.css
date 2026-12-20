@@ -1,0 +1,136 @@
+:root {
+  --paper: #FBF9F4;
+  --paper-edge: #E9E4D8;
+  --ink: #1B1C1F;
+  --ink-soft: #6B6A66;
+  --zap: #C6FF3D;
+  --zap-ink: #1B2A00;
+  --danger: #E5484D;
+  --shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 18px 40px -12px rgba(0,0,0,.45), 0 4px 10px rgba(0,0,0,.18);
+  --radius: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#desk { position: fixed; inset: 0; }
+
+/* ---------- stacks & papers ---------- */
+.stack { position: absolute; width: 232px; }
+.stack .paper:not(:first-child) { position: absolute; left: 0; top: 0; }
+.paper {
+  position: relative;
+  width: 232px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  overflow: hidden;
+  transition: transform .35s cubic-bezier(.2,.9,.25,1.15), opacity .25s;
+}
+.stack .paper:nth-child(2) { transform: translate(6px, -6px) rotate(3deg); z-index: -1; }
+.stack .paper:nth-child(3) { transform: translate(12px, -11px) rotate(6deg); z-index: -2; }
+.stack .paper:nth-child(n+4) { display: none; }
+
+.grip {
+  height: 22px; cursor: grab;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px 0 10px; font-size: 11px; color: var(--ink-soft);
+  border-bottom: 1px dashed var(--paper-edge);
+}
+.grip:active { cursor: grabbing; }
+.grip .from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.grip .x {
+  width: 18px; height: 18px; border-radius: 9px; border: 0; background: transparent; color: var(--ink-soft);
+  font-size: 14px; line-height: 18px; padding: 0; cursor: pointer;
+}
+.grip .x:hover { background: rgba(0,0,0,.08); color: var(--ink); }
+
+.face { position: relative; height: 156px; background: #EEEAE0; display: grid; place-items: center; cursor: grab; overflow: hidden; }
+.face img, .face video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; pointer-events: none; }
+.face.text { height: auto; min-height: 72px; max-height: 156px; }
+.face .ext {
+  font: 700 26px/1 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; letter-spacing: .04em;
+  color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 10px 12px;
+}
+.face.link { background: linear-gradient(135deg, #1B1C1F, #2A2D33); color: #fff; padding: 16px; place-items: start; cursor: pointer; }
+.face.link .host { font-weight: 700; font-size: 18px; }
+.face.link .url { font-size: 11px; opacity: .7; word-break: break-all; margin-top: 6px; max-height: 64px; overflow: hidden; }
+.face.text { background: var(--paper); padding: 14px; place-items: start; font-size: 13px; line-height: 1.35; overflow: hidden; white-space: pre-wrap; cursor: default; }
+.face .play { position: absolute; z-index: 1; width: 42px; height: 42px; border-radius: 21px; background: rgba(0,0,0,.55); display: grid; place-items: center; }
+.face .play::after { content: ""; border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent; margin-left: 4px; }
+
+.meta { padding: 8px 10px 10px; }
+.meta .name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta .sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.badge-copied { background: var(--zap); color: var(--zap-ink); border-radius: 6px; padding: 0 5px; font-weight: 600; }
+
+.actions { display: flex; gap: 4px; padding: 0 8px 8px; }
+.actions button {
+  flex: 1; border: 1px solid var(--paper-edge); background: #fff; color: var(--ink); border-radius: 8px;
+  font: 600 11px/1 inherit; padding: 6px 0; cursor: pointer;
+}
+.actions button:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.08); }
+.progress > i { display: block; height: 100%; width: 0; background: var(--zap); box-shadow: 0 0 8px var(--zap); transition: width .12s linear; }
+.paper.pending .face { filter: saturate(.3) brightness(1.05); }
+.paper.pending .face::after { content: "Arriving…"; position: absolute; font: 600 12px/1 inherit; color: var(--ink-soft); background: rgba(251,249,244,.85); padding: 6px 10px; border-radius: 999px; }
+.paper.failed .face::after { content: "Didn't arrive"; color: var(--danger); }
+
+.count {
+  position: absolute; top: -10px; right: -10px; z-index: 5;
+  min-width: 28px; height: 28px; border-radius: 14px; padding: 0 8px;
+  background: var(--zap); color: var(--zap-ink); font: 800 13px/28px inherit; text-align: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,.3);
+}
+
+/* ---------- ribbon (expanded stack) ---------- */
+.ribbon {
+  position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%);
+  max-width: calc(100vw - 80px); padding: 26px 26px 20px; border-radius: 22px;
+  background: rgba(20,21,24,.72); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 30px 80px rgba(0,0,0,.45);
+}
+.ribbon .head { display: flex; align-items: center; justify-content: space-between; color: #fff; margin-bottom: 16px; gap: 16px; }
+.ribbon .head h2 { font-size: 15px; margin: 0; font-weight: 650; }
+.ribbon .head .sub { font-size: 12px; opacity: .65; }
+.ribbon .head .btns { display: flex; gap: 8px; }
+.ribbon .track { display: flex; overflow-x: auto; padding: 6px 4px 14px; scrollbar-width: thin; }
+.ribbon .track .paper { flex: 0 0 auto; margin-left: -70px; transition: transform .2s, margin .2s; }
+.ribbon .track .paper:first-child { margin-left: 0; }
+.ribbon .track .paper:hover { transform: translateY(-14px) rotate(0deg) !important; z-index: 10; margin-right: 70px; }
+
+/* ---------- offer card ---------- */
+.offer {
+  position: absolute; width: 300px; padding: 16px; border-radius: 18px;
+  background: #141518; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06) inset;
+}
+.offer .top { display: flex; gap: 12px; align-items: center; }
+.offer .avatar { width: 40px; height: 40px; border-radius: 12px; background: var(--zap); color: var(--zap-ink); display: grid; place-items: center; font: 800 18px/1 inherit; }
+.offer h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.offer .sub { font-size: 12px; opacity: .65; margin-top: 2px; }
+.offer ul { list-style: none; margin: 12px 0 0; padding: 10px 12px; background: rgba(255,255,255,.05); border-radius: 10px; font-size: 12px; }
+.offer li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+.offer li + li { margin-top: 4px; }
+.offer label { display: flex; gap: 8px; align-items: center; font-size: 12px; opacity: .8; margin: 12px 0; cursor: pointer; }
+.offer label input { accent-color: var(--zap); }
+.offer .row { display: flex; gap: 8px; }
+.offer .timer { height: 3px; border-radius: 2px; background: rgba(255,255,255,.1); margin-top: 12px; overflow: hidden; }
+.offer .timer i { display: block; height: 100%; background: var(--zap); animation: drain 60s linear forwards; }
+@keyframes drain { from { width: 100%; } to { width: 0; } }
+
+.btn { flex: 1; white-space: nowrap; border: 0; border-radius: 10px; padding: 10px 12px; font: 650 13px/1 inherit; cursor: pointer; }
+.btn.primary { background: var(--zap); color: var(--zap-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { background: rgba(255,255,255,.08); color: #fff; }
+.btn.ghost:hover { background: rgba(255,255,255,.14); }
+
+.pill {
+  position: fixed; right: 24px; bottom: 16px; border: 0; border-radius: 999px; padding: 7px 14px;
+  background: rgba(20,21,24,.78); color: #fff; font: 600 12px/1 -apple-system, "Segoe UI", sans-serif; cursor: pointer;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.pill:hover { background: #141518; }
+
+@media (prefers-reduced-motion: reduce) { .paper { transition: none; } }

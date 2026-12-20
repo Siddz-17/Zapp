@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>Zapp</title>
+  <link rel="stylesheet" href="sender.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><span class="bolt" aria-hidden="true"></span>Zapp</div>
+    <div class="me" id="me"></div>
+  </header>
+
+  <section>
+    <h2>Send to</h2>
+    <div id="peers" class="peers" role="radiogroup" aria-label="Nearby devices"></div>
+  </section>
+
+  <section class="stage-wrap">
+    <div id="stage" class="stage" tabindex="0" aria-label="Drop files here">
+      <div id="empty" class="empty">
+        <div class="drop-ico" aria-hidden="true"></div>
+        <p><strong>Drop photos, videos or files</strong><br>or paste a link with ⌘V / Ctrl+V</p>
+      </div>
+      <div id="paper" class="paper" hidden>
+        <div class="paper-face" id="paper-face"></div>
+        <div class="paper-meta"><span id="paper-title"></span><span id="paper-sub"></span></div>
+      </div>
+      <div id="hint" class="hint" hidden>Drag the paper up to flick it ↑</div>
+    </div>
+    <div class="row">
+      <button id="add-files" class="btn ghost">Add files</button>
+      <form id="text-form" class="text-form">
+        <input id="text" type="text" placeholder="Link or text…" autocomplete="off">
+        <button class="btn ghost" type="submit">Add</button>
+      </form>
+    </div>
+    <ul id="list" class="list"></ul>
+  </section>
+
+  <footer>
+    <div id="status" class="status" aria-live="polite"></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="row">
+      <button id="clear" class="btn ghost" disabled>Clear</button>
+      <button id="send" class="btn primary" disabled>Flick it</button>
+    </div>
+  </footer>
+  <script src="sender.js"></script>
+</body>
+</html>
