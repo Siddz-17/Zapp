@@ -4,6 +4,7 @@ if (window.zapp.platform === 'darwin') document.body.classList.add('mac');
 
 let peers = [];
 let selected = null;
+let remembered = null;
 let queue = []; // {path,name,size} | {text}
 let busy = false;
 
@@ -14,12 +15,14 @@ function renderPeers() {
   if (!peers.length) {
     const p = document.createElement('div');
     p.className = 'no-peers';
-    p.textContent = 'Looking for nearby devices… Open Zapp on your phone and keep it on the same Wi-Fi.';
+    p.textContent = (remembered ? remembered.name + ' is offline. ' : '') +
+      'On your phone, open Zapp on the same Wi-Fi or tap Connect and enter the address above.';
     box.append(p);
     selected = null;
   }
   if (selected && !peers.some((p) => p.id === selected)) selected = null;
-  if (!selected && peers.length === 1) selected = peers[0].id;
+  if (!selected && remembered) selected = peers.find(p => p.id === remembered.id)?.id || null;
+  if (!selected && !remembered && peers.length === 1) selected = peers[0].id;
   for (const p of peers) {
     const b = document.createElement('button');
     b.className = 'peer';
@@ -177,7 +180,18 @@ async function flick() {
 }
 
 /* ---------- events ---------- */
-window.zapp.on('sender:hello', ({ me, peers: p }) => { $('me').textContent = me.name; peers = p; renderPeers(); render(); });
+function showReceiver(info) {
+  remembered = info.remembered;
+  $('folder').textContent = info.folder.split(/[\\/]/).slice(-2).join('/');
+  $('folder').title = info.folder;
+  $('address').textContent = info.addresses.length ? 'Connect via ' + info.addresses.join(' or ') : 'Connect to Wi-Fi to receive';
+}
+$('open-folder').onclick = async () => {
+  try { $('status').textContent = await window.zapp.invoke('sender:open-folder'); }
+  catch { $('status').textContent = 'Could not open the received folder'; }
+};
+window.zapp.on('sender:receiver', info => { showReceiver(info); renderPeers(); });
+window.zapp.on('sender:hello', ({ me, peers: p, receiver }) => { showReceiver(receiver); $('me').textContent = me.name; peers = p; renderPeers(); render(); });
 window.zapp.on('sender:peers', (p) => { peers = p; renderPeers(); });
 window.zapp.on('sender:add-paths', addPaths);
 window.zapp.on('sender:event', (ev) => {

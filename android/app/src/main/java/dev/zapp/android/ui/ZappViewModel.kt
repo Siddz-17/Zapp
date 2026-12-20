@@ -38,7 +38,7 @@ class ZappViewModel(app: Application) : AndroidViewModel(app) {
     private val client = ZappClient(app)
 
     val me get() = core.me
-    val peers = core.discovery.peers
+    val peers = core.peers
     val incoming = core.incoming
     val received = core.received
     val inbound = core.inbound
@@ -47,17 +47,22 @@ class ZappViewModel(app: Application) : AndroidViewModel(app) {
     private val _picks = MutableStateFlow<List<Pick>>(emptyList())
     val picks: StateFlow<List<Pick>> = _picks
 
-    private val _chosenId = MutableStateFlow<String?>(null)
+    private val _chosenId = MutableStateFlow<String?>(core.lastComputer)
     /** The chosen device, or the only one nearby. */
     val target: StateFlow<Peer?> = combine(peers, _chosenId) { list, id ->
-        list.firstOrNull { it.id == id } ?: list.singleOrNull()
+        if (id == null) list.singleOrNull() else list.firstOrNull { it.id == id }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _send = MutableStateFlow<SendState>(SendState.Idle)
     val send: StateFlow<SendState> = _send
     private var sendJob: Job? = null
 
-    fun choose(peer: Peer) { _chosenId.value = peer.id }
+    fun forgetComputer() {
+        core.forgetComputer()
+        _chosenId.value = null
+    }
+
+    fun choose(peer: Peer) { _chosenId.value = peer.id; core.remember(peer) }
 
     fun addUris(uris: List<Uri>) {
         if (uris.isEmpty()) return

@@ -125,6 +125,13 @@ fun ZappScreen(vm: ZappViewModel) {
     val received by vm.received.collectAsState()
     val inbound by vm.inbound.collectAsState()
     val snack = remember { SnackbarHostState() }
+    var showConnect by rememberSaveable { mutableStateOf(false) }
+    val receiving by vm.core.receiving.collectAsState()
+    val receiver = remember { android.content.Intent(ctx, dev.zapp.android.ReceiveService::class.java) }
+    val allowReceive = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) ctx.startForegroundService(receiver)
+        else android.widget.Toast.makeText(ctx, "Allow notifications to receive in the background", android.widget.Toast.LENGTH_LONG).show()
+    }
     var showReceived by rememberSaveable { mutableStateOf(false) }
     var showText by rememberSaveable { mutableStateOf(false) }
     var seenReceived by rememberSaveable { mutableStateOf(0) }
@@ -165,7 +172,18 @@ fun ZappScreen(vm: ZappViewModel) {
                 seenReceived = received.size; showReceived = true
             }
 
-            Section("Send to") { PeerRow(peers, target, vm::choose) }
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { showConnect = true }) { Text("Connect", color = Z.Zap) }
+                    TextButton(onClick = {
+                        if (receiving) ctx.stopService(receiver)
+                        else if (android.os.Build.VERSION.SDK_INT >= 33)
+                            allowReceive.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else ctx.startForegroundService(receiver)
+                    }) { Text(if (receiving) "Stop background receive" else "Receive in background", color = Z.Zap) }
+                }
+                Section("Send to") { PeerRow(peers, target, vm::choose) }
+            }
 
             Box(
                 Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -217,6 +235,7 @@ fun ZappScreen(vm: ZappViewModel) {
 
     if (showText) TextDialog(onDismiss = { showText = false }) { vm.addText(it); showText = false }
 
+    if (showConnect) ConnectDialog(vm) { showConnect = false }
     if (showReceived) {
         ModalBottomSheet(onDismissRequest = { showReceived = false }, containerColor = Z.Panel) {
             ReceivedList(received, ctx)
@@ -616,3 +635,44 @@ private fun openUrl(ctx: Context, url: String) {
     try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
 }
 
+
+@Composable
+private fun ConnectDialog(vm: ZappViewModel, dismiss: () -> Unit) {
+    var address by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Z.Panel,
+        title = { Text("Connect to a computer", color = Z.Text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (vm.core.lastComputer != null) {
+                    Text("Gallery shares go to ${vm.core.computerName}", color = Z.Text)
+                    TextButton(onClick = { vm.forgetComputer(); dismiss() }, enabled = !busy) {
+                        Text("Forget destination", color = Z.Zap)
+                    }
+                }
+                Text("Enter the Wi-Fi address under Ready to receive on your computer. Only connect on Wi-Fi you trust.", color = Z.Muted)
+                OutlinedTextField(address, { address = it }, singleLine = true, enabled = !busy,
+                    placeholder = { Text("192.168.1.20:49152") })
+                if (error.isNotEmpty()) Text(error, color = Z.Danger)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = address.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        vm.choose(vm.core.connect(address))
+                        dismiss()
+                    } catch (e: Exception) {
+                        error = "Could not connect. Check the address, Wi-Fi and Zapp version."
+                    } finally { busy = false }
+                }
+            }) { Text(if (busy) "Connecting…" else "Connect", color = Z.Zap) }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", color = Z.Text) } }
+    )
+}

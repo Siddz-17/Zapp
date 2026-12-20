@@ -17,7 +17,12 @@ import dev.zapp.android.net.ReceiverHost
 import dev.zapp.android.net.Received
 import dev.zapp.android.net.Saver
 import dev.zapp.android.net.ZappServer
-import kotlinx.coroutines.CompletableDeferred
+import dev.zapp.android.net.Peer
+import dev.zapp.android.net.connectLocal
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -48,13 +53,56 @@ class ZappCore(private val app: Application) : ReceiverHost {
     )
 
     val lastComputer get() = prefs.getString("computer", null)
-    fun remember(peer: dev.zapp.android.net.Peer) {
-        if (peer.platform in listOf("mac", "windows")) prefs.edit()
-            .putString("computer", peer.id).putString("computerName", peer.name).apply()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val direct = MutableStateFlow<Peer?>(null)
+    private var heartbeat: Job? = null
+    val receiving = MutableStateFlow(false)
+
+    fun remember(peer: Peer) {
+        if (peer.platform !in listOf("mac", "windows")) return
+        prefs.edit().putString("computer", peer.id).putString("computerName", peer.name)
+            .putString("address", "${peer.host}:${peer.port}").apply()
+        scope.launch { reconnect() }
     }
+
+    suspend fun connect(address: String): Peer {
+        val peer = connectLocal(address.trim(), me, requireNotNull(server).listeningPort)
+        direct.value = peer
+        return peer
+    }
+
+    fun forgetComputer() {
+        heartbeat?.cancel()
+        direct.value = null
+        prefs.edit().remove("computer").remove("computerName").remove("address").apply()
+    }
+
+    private fun reconnect() {
+        heartbeat?.cancel()
+        val port = server?.listeningPort ?: return
+        val id = lastComputer ?: return
+        heartbeat = scope.launch {
+            while (isActive) {
+                val found = discovery.peers.value.firstOrNull { it.id == id }
+                val address = found?.let { "${it.host}:${it.port}" } ?: prefs.getString("address", null)
+                if (address != null) {
+                    val peer = runCatching { connectLocal(address, me, port, id) }.getOrNull()
+                    ensureActive()
+                    direct.value = peer
+                    if (peer != null && address != prefs.getString("address", null))
+                        prefs.edit().putString("address", address).apply()
+                }
+                delay(20000)
+            }
+        }
+    }
+
     val computerName get() = prefs.getString("computerName", null) ?: "your computer"
 
     val discovery = Discovery(app, me)
+    val peers = combine(discovery.peers, direct) { nearby, linked ->
+        (listOfNotNull(linked) + nearby).distinctBy { it.id }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     private val saver = Saver(app)
     private var server: ZappServer? = null
 
@@ -78,11 +126,14 @@ class ZappCore(private val app: Application) : ReceiverHost {
         s.start(60_000, true)
         server = s
         discovery.start(s.listeningPort)
+        reconnect()
     }
 
     @Synchronized
     fun stop() {
         if (--users > 0) return
+        heartbeat?.cancel()
+        direct.value = null
         discovery.stop()
         server?.stop()
         server = null
@@ -152,6 +203,9 @@ class ZappCore(private val app: Application) : ReceiverHost {
     override fun sessionDone(s: ZappServer.Session) {
         if (_inbound.value?.sessionId == s.id) _inbound.value = null
         val urls = synchronized(sessionUrls) { sessionUrls.remove(s.id) }.orEmpty()
+        if (s.received.isNotEmpty() && lastComputer == null) {
+            peers.value.firstOrNull { it.id == s.sender.id }?.let { remember(it) }
+        }
         val files = s.items.count { it.isFile && it.id in s.received }
         if (urls.isNotEmpty() && files == 0 && urls.size == s.items.size && urls.size <= 3) {
             _events.tryEmit(CoreEvent.OpenUrls(urls))

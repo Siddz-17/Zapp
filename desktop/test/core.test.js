@@ -124,3 +124,19 @@ function raw(port, method, p, headers = {}, body = '') {
     req.on('error', reject); req.end(b);
   });
 }
+
+test('direct connection advertises the real return address without approving transfers', async (t) => {
+  const { server, port, trustedIds } = await setup();
+  t.after(() => server.stop());
+  const nearby = [];
+  server.on('nearby', p => nearby.push(p));
+  const connect = (portNumber) => fetch('http://127.0.0.1:' + port + '/zapp/v1/connect', {
+    method: 'POST', body: JSON.stringify({ ...phone, port: portNumber, host: 'invalid.example' }),
+  });
+  assert.equal((await connect(80)).status, 400);
+  assert.deepEqual(nearby, []);
+  assert.equal((await (await connect(45678)).json()).id, 'mac-1');
+  assert.deepEqual(nearby, [{ ...phone, host: '127.0.0.1', port: 45678 }]);
+  assert.equal(trustedIds.size, 0);
+  await assert.rejects(sendItems({ host: '127.0.0.1', port }, phone, await prepareItems([{ text: 'test' }])), /busy/);
+});

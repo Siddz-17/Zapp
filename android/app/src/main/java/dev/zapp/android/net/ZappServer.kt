@@ -150,7 +150,9 @@ class ZappServer(private val host: ReceiverHost, private val saver: Saver) : Nan
         if (s.done) return
         s.done = true
         host.sessionDone(s)
-        sessions.remove(s.id)
+        // Clients still POST /done after inline-only offers.
+        if (s.items.any { it.isFile }) sessions.remove(s.id)
+        else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ sessions.remove(s.id) }, 60000)
     }
 
     private fun readExactly(input: InputStream, n: Int): ByteArray {

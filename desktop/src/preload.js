@@ -5,11 +5,11 @@ const SEND = new Set([
   'overlay:set-interactive', 'overlay:respond-offer', 'overlay:start-drag', 'overlay:open', 'overlay:reveal',
   'overlay:open-url', 'overlay:copy-text', 'overlay:copy-file',
 ]);
-const INVOKE = new Set(['overlay:thumb', 'overlay:save-stack-as', 'sender:pick-files', 'sender:file-info', 'sender:send', 'sender:thumb']);
+const INVOKE = new Set(['overlay:thumb', 'overlay:save-stack-as', 'sender:open-folder', 'sender:pick-files', 'sender:file-info', 'sender:send', 'sender:thumb']);
 const ON = new Set([
   'overlay:offer', 'overlay:offer-closed', 'overlay:session-start', 'overlay:progress', 'overlay:item',
   'overlay:session-done', 'overlay:session-cancel',
-  'sender:hello', 'sender:peers', 'sender:event', 'sender:add-paths',
+  'sender:receiver', 'sender:hello', 'sender:peers', 'sender:event', 'sender:add-paths',
 ]);
 
 contextBridge.exposeInMainWorld('zapp', {

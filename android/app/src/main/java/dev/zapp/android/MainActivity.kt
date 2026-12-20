@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onPostResume() {
         super.onPostResume()
         val core = (application as ZappApp).core
-        if (pending != null && core.lastComputer != null && Build.VERSION.SDK_INT >= 33 &&
+        if (pending?.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE) && core.lastComputer != null && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         else dispatchShare()

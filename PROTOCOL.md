@@ -56,3 +56,7 @@ Header `X-Zapp-Token`. Abandons a session and deletes partial files.
 Traffic is plain HTTP on the local network. A random per-session token stops other devices from
 injecting files into a session, and nothing is saved without the receiver's acceptance (or a prior
 "Always accept"). TLS with pinned per-device keys is the planned v2 upgrade.
+
+## Direct LAN discovery
+
+If multicast is unavailable, Android can POST its device object plus its listening port as JSON to `/zapp/v1/connect` at the desktop's displayed private IPv4 address. The desktop answers with the same object as GET /info and uses the request source address for the reverse route. Android checks the remembered ID on reconnect, refreshes every 20 seconds while active, and stops when its last receiver or sharing session closes. Desktop expires direct entries after 46 seconds. This exchange grants no automatic acceptance. IDs are self-reported over plain HTTP, so use only trusted networks.

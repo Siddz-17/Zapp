@@ -30,7 +30,8 @@ class Discovery extends EventEmitter {
     const txt = s.txt || {};
     if (!txt.id || txt.id === this.identity.id) return;
     const addrs = (s.addresses || []).filter((a) => net.isIPv4(a));
-    const host = addrs[0] || (s.referer && s.referer.address);
+    const source = s.referer?.address;
+    const host = addrs.includes(source) ? source : addrs[0] || source;
     if (!host) return;
     this.peers.set(txt.id, { id: txt.id, name: txt.name || s.name, platform: txt.platform || 'unknown', host, port: s.port, fqdn: s.fqdn });
     this.emit('change', this.list());

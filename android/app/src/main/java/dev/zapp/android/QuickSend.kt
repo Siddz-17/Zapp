@@ -60,7 +60,7 @@ class QuickSend : Service() {
             else uris.map { client.describe(it) }
         }
         val peer = withTimeout(12000) {
-            core.discovery.peers.first { peers -> peers.any { it.id == id } }.first { it.id == id }
+            core.peers.first { peers -> peers.any { it.id == id } }.first { it.id == id }
         }
         armed = true
         update("Flick to send ${picks.size} to ${peer.name}")
@@ -76,7 +76,7 @@ class QuickSend : Service() {
         client.send(peer, core.me, picks, beforeOffer = {
             flick.await()
             expiry.cancel()
-            check(core.discovery.peers.value.any { it.id == id && it.host == peer.host && it.port == peer.port }) {
+            check(core.peers.value.any { it.id == id && it.host == peer.host && it.port == peer.port }) {
                 "Computer disconnected"
             }
         }) { event ->

@@ -55,6 +55,20 @@ class ZappServer extends EventEmitter {
     if (req.method === 'GET' && route[0] === 'info') {
       return json(res, 200, { ...this.identity, v: 1 });
     }
+    if (req.method === 'POST' && route[0] === 'connect') {
+      let device;
+      try { device = JSON.parse(await readBody(req, 2048)); }
+      catch { return json(res, 400, { error: 'invalid device' }); }
+      if (!device || typeof device.id !== 'string' || !device.id || device.id.length > 100 ||
+          typeof device.name !== 'string' || !Number.isInteger(device.port) ||
+          device.port < 1024 || device.port > 65535 || device.id === this.identity.id) {
+        return json(res, 400, { error: 'invalid device' });
+      }
+      // Discovery only. Never authorize a transfer or accept a caller-supplied host.
+      this.emit('nearby', { id: device.id, name: device.name.slice(0, 80), platform: 'android',
+        host: req.socket.remoteAddress, port: device.port });
+      return json(res, 200, { ...this.identity, v: 1 });
+    }
     if (req.method === 'POST' && route[0] === 'offer') return this._offer(req, res);
     if (req.method === 'PUT' && route[0] === 'upload' && route.length === 3) return this._upload(req, res, route[1], route[2]);
     if (req.method === 'POST' && route[0] === 'done' && route.length === 2) return this._done(req, res, route[1]);

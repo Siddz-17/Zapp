@@ -15,6 +15,26 @@ const ASSETS = path.join(__dirname, '..', 'assets');
 
 let settings, server, discovery, tray, overlay, senderWin;
 let peers = [];
+const direct = new Map();
+function publishPeers() {
+  const nearby = new Map(discovery.list().map(p => [p.id, p]));
+  for (const { peer } of direct.values()) nearby.set(peer.id, peer);
+  peers = [...nearby.values()];
+  send(senderWin, 'sender:peers', peers);
+  rebuildTrayMenu();
+}
+
+function receiverInfo() {
+  const addresses = Object.values(os.networkInterfaces()).flat()
+    .filter(n => !n.internal && n.family === 'IPv4')
+    .map(n => n.address + ':' + settings.get('port'));
+  return { addresses, folder: settings.get('saveDir'), remembered: settings.get('lastPeer') };
+}
+
+function rememberPeer(peer) {
+  settings.set('lastPeer', { id: peer.id, name: peer.name });
+  send(senderWin, 'sender:receiver', receiverInfo());
+}
 const pendingOffers = new Map(); // offerId -> respond
 const sessionsForUi = new Map(); // sessionId -> {urls:[], onlyLinks:boolean}
 
@@ -42,15 +62,25 @@ app.whenReady().then(async () => {
     trust: (sender) => settings.trust(sender),
   });
   wireServer();
-  const port = await server.start(0);
+  let port;
+  try { port = await server.start(settings.get('port') || 0); }
+  catch (err) {
+    if (err.code !== 'EADDRINUSE') throw err;
+    port = await server.start(0);
+  }
+  settings.set('port', port);
   if (process.env.ZAPP_DEV_PORT_FILE) fs.writeFileSync(process.env.ZAPP_DEV_PORT_FILE, String(port));
 
   discovery = new Discovery(identity());
-  discovery.on('change', (list) => {
-    peers = list;
-    send(senderWin, 'sender:peers', peers);
-    rebuildTrayMenu();
+  discovery.on('change', publishPeers);
+  server.on('nearby', peer => {
+    if (!direct.has(peer.id) && direct.size >= 32) return;
+    clearTimeout(direct.get(peer.id)?.timer);
+    const timer = setTimeout(() => { direct.delete(peer.id); publishPeers(); }, 46000);
+    direct.set(peer.id, { peer, timer });
+    publishPeers();
   });
+  setInterval(() => send(senderWin, 'sender:receiver', receiverInfo()), 15000).unref();
   discovery.start(port);
 
   createOverlay();
@@ -129,6 +159,7 @@ function wireServer() {
     if (ui && ui.onlyLinks && ui.urls.length <= 3 && settings.get('saveMode') === 'folder') {
       for (const u of ui.urls) shell.openExternal(u);
     }
+    if (s.received.size) rememberPeer(s.sender);
     sessionsForUi.delete(s.id);
     send(overlay, 'overlay:session-done', { sessionId: s.id });
   });
@@ -255,7 +286,7 @@ function openSender(initialPaths = []) {
     return;
   }
   senderWin = new BrowserWindow({
-    width: 440, height: 680, minWidth: 380, minHeight: 560,
+    width: 440, height: 760, minWidth: 380, minHeight: 660,
     title: 'Zapp',
     backgroundColor: '#0E0F12',
     titleBarStyle: PLATFORM === 'mac' ? 'hiddenInset' : 'default',
@@ -264,7 +295,7 @@ function openSender(initialPaths = []) {
   });
   senderWin.loadFile(path.join(__dirname, 'sender', 'index.html'));
   senderWin.webContents.once('did-finish-load', () => {
-    send(senderWin, 'sender:hello', { me: identity(), peers });
+    send(senderWin, 'sender:hello', { me: identity(), peers, receiver: receiverInfo() });
     if (initialPaths.length) send(senderWin, 'sender:add-paths', initialPaths.map(fileInfo).filter(Boolean));
   });
   if (PLATFORM === 'mac' && app.dock) { app.dock.show(); senderWin.on('closed', () => app.dock.hide()); }
@@ -277,6 +308,12 @@ function fileInfo(p) {
     return { path: p, name: path.basename(p), size: st.size };
   } catch { return null; }
 }
+
+ipcMain.handle('sender:open-folder', async () => {
+  const folder = settings.get('saveDir');
+  fs.mkdirSync(folder, { recursive: true });
+  return shell.openPath(folder);
+});
 
 ipcMain.handle('sender:pick-files', async () => {
   const r = await dialog.showOpenDialog(senderWin, { properties: ['openFile', 'multiSelections'] });
@@ -306,6 +343,7 @@ ipcMain.handle('sender:send', async (_e, { peerId, inputs }) => {
     const items = await prepareItems(inputs, (p) => emit({ type: 'preparing', ...p }));
     if (!items.length) return { ok: false, error: 'Nothing to send.' };
     await sendItems(peer, identity(), items, emit);
+    rememberPeer(peer);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
@@ -343,7 +381,7 @@ function rebuildTrayMenu() {
     { label: 'Open received folder', click: () => { fs.mkdirSync(settings.get('saveDir'), { recursive: true }); shell.openPath(settings.get('saveDir')); } },
     { label: 'Change save folder…', click: chooseSaveDir },
     { type: 'separator' },
-    { label: 'Forget trusted devices', enabled: Object.keys(settings.get('trusted')).length > 0, click: () => { settings.forgetAll(); rebuildTrayMenu(); } },
+    { label: 'Forget trusted devices', enabled: Object.keys(settings.get('trusted')).length > 0, click: () => { settings.forgetAll(); settings.set('lastPeer', null); send(senderWin, 'sender:receiver', receiverInfo()); rebuildTrayMenu(); } },
     { label: 'Open at login', type: 'checkbox', checked: login, click: (mi) => app.setLoginItemSettings({ openAtLogin: mi.checked }) },
     { type: 'separator' },
     { label: 'Quit Zapp', role: 'quit' },
@@ -353,7 +391,7 @@ function rebuildTrayMenu() {
 
 async function chooseSaveDir() {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], defaultPath: settings.get('saveDir') });
-  if (!r.canceled && r.filePaths[0]) { settings.set('saveDir', r.filePaths[0]); rebuildTrayMenu(); }
+  if (!r.canceled && r.filePaths[0]) { settings.set('saveDir', r.filePaths[0]); send(senderWin, 'sender:receiver', receiverInfo()); rebuildTrayMenu(); }
 }
 
 /* ---------------- helpers ---------------- */

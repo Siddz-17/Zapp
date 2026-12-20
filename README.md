@@ -31,7 +31,7 @@ Keep the phone and computer on the same Wi-Fi. Guest networks and some office ne
 
 ## Using it
 
-**Quick share from other Android apps**. Send once from Zapp to select your computer. Next time select items in Photos, Files or another app and choose **Share → Zapp**. Allow notifications. Zapp returns to the previous app. Wait for the destination prompt, then flick within 20 seconds or tap Send in the notification. You can cancel there too. Quick share prepares files before the flick and only targets the last successful computer. To switch, send once from the full app to another computer. Without notification access or a gyroscope, use the full screen. The computer must be running Zapp on the same trusted Wi-Fi network.
+**Quick share from other Android apps**. Tap your computer in Zapp to remember it, or use Connect. Next time select items in Photos, Files or another app and choose **Share → Zapp**. Allow notifications. Zapp returns to the previous app. Wait for the destination prompt, then flick within 20 seconds or tap Send in the notification. You can cancel there too. Quick share prepares files before the flick and only targets the last successful computer. To switch, tap another computer in the full app. Without notification access or a gyroscope, use the full screen. The computer must be running Zapp on the same trusted Wi-Fi network.
 
 **Phone → computer**: open Zapp on the phone and pick photos, files or a link. Tap your computer, then swipe the paper up (or flick your wrist). On the computer, accept the card that pops up. Tick *Always accept* to skip that step next time.
 
@@ -67,3 +67,9 @@ Every device runs a tiny HTTP server and advertises it as `_zapp._tcp` over mDNS
 - The phone receives only while Zapp is open; a foreground service would allow background receiving.
 - For no-warning installs on Mac/Windows you need an Apple Developer ID (signing + notarization) and a Windows code-signing certificate. electron-builder picks them up from environment variables.
 - Zapp is an independent project inspired by the idea of flick-to-share. It is not affiliated with Flik or Apple.
+
+### If the other device is missing
+
+Open the desktop window. Under **Ready to receive**, use **Open folder** to see incoming files. On the same private Wi-Fi, tap **Connect** on Android and enter the displayed address including the port. Both devices can then find each other without multicast. If your computer changes networks, you may need to enter the new address. A guest network that blocks device-to-device traffic will still prevent transfers.
+
+For laptop-to-phone transfers, tap **Receive in background** on Android and allow notifications. Tap an incoming notification to review the offer. Stop the receiver from its notification. For fewer prompts on a trusted private network, enable **Always accept** on the receiving device during the first transfer. Device IDs are not authenticated. Keep this off on shared or public networks.
