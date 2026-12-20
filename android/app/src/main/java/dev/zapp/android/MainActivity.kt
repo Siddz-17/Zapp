@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pending = intent
+        if (intent.action == Intent.ACTION_MAIN) checkUpdate() else pending = intent
     }
 
     override fun onPostResume() {

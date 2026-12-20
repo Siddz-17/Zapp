@@ -1,6 +1,8 @@
 package dev.zapp.android
 
-import android.app.AlertDialog
+import android.app.*
+import android.app.job.*
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -17,16 +19,9 @@ private const val releases = "https://github.com/Siddz-17/Zapp/releases"
 fun MainActivity.checkUpdate() {
     lifecycleScope.launch {
         val installed = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
-        val tag = withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = URL("https://api.github.com/repos/Siddz-17/Zapp/releases/latest").openConnection()
-                conn.connectTimeout = 5000
-                conn.readTimeout = 5000
-                JSONObject(conn.getInputStream().bufferedReader().use { it.readText() }).getString("tag_name")
-            }.getOrNull()
-        } ?: return@launch
-        val build = Regex("""v1\.1\.(\d+)""").matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull() ?: return@launch
-        if (build <= installed.versionCode || !hasWindowFocus()) return@launch
+        val build = availableBuild(installed.versionCode) ?: return@launch
+        if (isFinishing || isDestroyed || !hasWindowFocus()) return@launch
+        val tag = "v1.1.$build"
         AlertDialog.Builder(this@checkUpdate).setTitle("Zapp $tag is available")
             .setMessage("Download the update and continue in Android’s installer?")
             .setNegativeButton("Later", null)
@@ -53,5 +48,57 @@ fun MainActivity.checkUpdate() {
                     }
                 }
             }.show()
+    }
+}
+
+private suspend fun availableBuild(current: Int): Int? = withContext(Dispatchers.IO) {
+    runCatching {
+        val conn = URL("https://api.github.com/repos/Siddz-17/Zapp/releases/latest").openConnection()
+        conn.connectTimeout = 5000
+        conn.readTimeout = 5000
+        val tag = JSONObject(conn.getInputStream().bufferedReader().use { it.readText() }).getString("tag_name")
+        Regex("""v1\.1\.(\d+)""").matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > current }
+    }.getOrNull()
+}
+
+class UpdateCheck : JobService() {
+    private var check: Job? = null
+
+    @Suppress("DEPRECATION")
+    override fun onStartJob(params: JobParameters): Boolean {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        check = CoroutineScope(Dispatchers.Main).launch {
+            val build = availableBuild(packageManager.getPackageInfo(packageName, 0).versionCode)
+            if (build != null) {
+                manager.createNotificationChannel(NotificationChannel("updates", "App updates", NotificationManager.IMPORTANCE_LOW))
+                val open = PendingIntent.getActivity(this@UpdateCheck, 0,
+                    Intent(this@UpdateCheck, MainActivity::class.java).setAction(Intent.ACTION_MAIN),
+                    PendingIntent.FLAG_IMMUTABLE)
+                manager.notify(42, Notification.Builder(this@UpdateCheck, "updates")
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle("Zapp 1.1.$build is ready")
+                    .setContentText("Tap to update").setOnlyAlertOnce(true)
+                    .setContentIntent(open).setAutoCancel(true).build())
+            }
+            jobFinished(params, false)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        check?.cancel()
+        return false
+    }
+
+    companion object {
+        fun schedule(app: Application) {
+            val scheduler = app.getSystemService(JobScheduler::class.java)
+            if (scheduler.getPendingJob(42) == null) {
+                scheduler.schedule(JobInfo.Builder(42, ComponentName(app, UpdateCheck::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(15 * 60 * 1000L).build())
+            }
+        }
     }
 }

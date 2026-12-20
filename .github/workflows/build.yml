@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
       - uses: gradle/actions/setup-gradle@v4
       - name: Configure release signing
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -83,7 +85,10 @@ jobs:
           ditto -c -k --keepParent dist/mac/Zapp.app dist/Zapp-x64.zip
           ditto -c -k --keepParent dist/mac-arm64/Zapp.app dist/Zapp-arm64.zip
       - if: runner.os == 'Windows'
-        run: Move-Item -Path "dist/*.exe" -Destination "dist/Zapp-Windows.exe"
+        run: |
+          $installer = Get-ChildItem -Path dist -Filter "*.exe"
+          if ($installer.Count -ne 1) { throw "Expected one universal installer" }
+          Rename-Item -Path $installer.FullName -NewName "Zapp-Windows.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Zapp-${{ runner.os }}

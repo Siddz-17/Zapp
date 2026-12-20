@@ -15,6 +15,7 @@ class ZappApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         core = ZappCore(this)
+        UpdateCheck.schedule(this)
         // Visible and reachable while Zapp is open; quiet when it isn't.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = core.start()
