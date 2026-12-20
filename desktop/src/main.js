@@ -24,6 +24,10 @@ function publishPeers() {
   rebuildTrayMenu();
 }
 
+function photoFolder() {
+  return path.join(app.getPath('downloads'), 'Zappy');
+}
+
 function receiverInfo() {
   const addresses = Object.values(os.networkInterfaces()).flat()
     .filter(n => !n.internal && n.family === 'IPv4')
@@ -57,6 +61,7 @@ app.whenReady().then(async () => {
 
   server = new ZappServer({
     identity: identity(),
+    photoDir: photoFolder(),
     getSaveDir: () => settings.get('saveDir'),
     isTrusted: (id) => settings.isTrusted(id),
     trust: (sender) => settings.trust(sender),
@@ -272,8 +277,10 @@ ipcMain.handle('overlay:save-stack-as', async (_e, paths) => {
 
 function isInsideSaveDir(p) {
   if (typeof p !== 'string') return false;
-  const rel = path.relative(settings.get('saveDir'), path.resolve(p));
-  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  return [settings.get('saveDir'), photoFolder()].some(folder => {
+    const rel = path.relative(folder, path.resolve(p));
+    return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  });
 }
 
 /* ---------------- sending ---------------- */
@@ -309,8 +316,8 @@ function fileInfo(p) {
   } catch { return null; }
 }
 
-ipcMain.handle('sender:open-folder', async () => {
-  const folder = settings.get('saveDir');
+ipcMain.handle('sender:open-folder', async (_event, kind) => {
+  const folder = kind === 'photos' ? photoFolder() : settings.get('saveDir');
   fs.mkdirSync(folder, { recursive: true });
   return shell.openPath(folder);
 });
@@ -378,6 +385,7 @@ function rebuildTrayMenu() {
     { label: 'When something arrives', enabled: false },
     { label: 'Save to folder', type: 'radio', checked: mode === 'folder', click: () => settings.set('saveMode', 'folder') },
     { label: 'Copy to clipboard (and save)', type: 'radio', checked: mode === 'clipboard', click: () => settings.set('saveMode', 'clipboard') },
+    { label: 'Open Zappy photos', click: () => { fs.mkdirSync(photoFolder(), { recursive: true }); shell.openPath(photoFolder()); } },
     { label: 'Open received folder', click: () => { fs.mkdirSync(settings.get('saveDir'), { recursive: true }); shell.openPath(settings.get('saveDir')); } },
     { label: 'Change save folder…', click: chooseSaveDir },
     { type: 'separator' },

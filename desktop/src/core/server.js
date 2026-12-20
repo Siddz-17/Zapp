@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
-const { API, MAX_ITEMS, MAX_OFFER_BYTES, MAX_TEXT, sanitizeName, uniquePath } = require('./util');
+const { API, MAX_ITEMS, MAX_OFFER_BYTES, MAX_TEXT, guessMime, sanitizeName, uniquePath } = require('./util');
 
 /**
  * Zapp receiver. Events:
@@ -17,10 +17,11 @@ const { API, MAX_ITEMS, MAX_OFFER_BYTES, MAX_TEXT, sanitizeName, uniquePath } = 
  *  'session-cancel' (session)
  */
 class ZappServer extends EventEmitter {
-  constructor({ identity, getSaveDir, isTrusted, trust, offerTimeoutMs = 60000 }) {
+  constructor({ identity, getSaveDir, photoDir, isTrusted, trust, offerTimeoutMs = 60000 }) {
     super();
     this.identity = identity;
     this.getSaveDir = getSaveDir;
+    this.photoDir = photoDir;
     this.isTrusted = isTrusted || (() => false);
     this.trust = trust || (() => {});
     this.offerTimeoutMs = offerTimeoutMs;
@@ -116,7 +117,12 @@ class ZappServer extends EventEmitter {
       createdAt: Date.now(),
       done: false,
     };
-    fs.mkdirSync(session.saveDir, { recursive: true });
+    // One local folder per accepted photo batch. No sender-provided directory names.
+    const date = new Date(session.createdAt);
+    const stamp = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-');
+    session.photoDir = path.join(this.photoDir || path.join(session.saveDir, 'Zappy'),
+      stamp + ' - ' + session.id.slice(0, 8));
     this.sessions.set(session.id, session);
     this.emit('session-start', session);
 
@@ -147,7 +153,11 @@ class ZappServer extends EventEmitter {
     if (!item) { req.resume(); return json(res, 404, { error: 'no item' }); }
     if (s.received.has(itemId)) { req.resume(); return json(res, 409, { error: 'already received' }); }
 
-    const tmp = path.join(s.saveDir, `.zapp-${crypto.randomUUID()}.part`);
+    const photo = item.mime.toLowerCase().startsWith('image/') ||
+      (item.mime === 'application/octet-stream' && guessMime(item.name).startsWith('image/'));
+    const dir = photo ? s.photoDir : s.saveDir;
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, `.zapp-${crypto.randomUUID()}.part`);
     s.partials.add(tmp);
     const hash = crypto.createHash('sha256');
     let bytes = 0;
@@ -178,7 +188,7 @@ class ZappServer extends EventEmitter {
       return;
     }
 
-    const finalPath = uniquePath(s.saveDir, item.name);
+    const finalPath = uniquePath(dir, item.name);
     fs.renameSync(tmp, finalPath);
     s.partials.delete(tmp);
     s.received.set(itemId, { item, path: finalPath });

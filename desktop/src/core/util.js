@@ -45,7 +45,7 @@ function guessMime(name) {
   const ext = path.extname(name).toLowerCase().slice(1);
   const map = {
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
-    heic: 'image/heic', heif: 'image/heif', bmp: 'image/bmp', svg: 'image/svg+xml',
+    avif: 'image/avif', dng: 'image/x-adobe-dng', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', heif: 'image/heif', bmp: 'image/bmp', svg: 'image/svg+xml',
     mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', m4v: 'video/mp4',
     mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav',
     pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv',

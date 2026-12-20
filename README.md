@@ -41,9 +41,12 @@ Where things land:
 
 | | Mac / Windows | Android |
 |---|---|---|
-| Files | `Downloads/Zapp` (changeable in the tray menu) | Photos → `Pictures/Zapp`, videos → `Movies/Zapp`, others → `Download/Zapp` |
+| Incoming photos | `Downloads/Zappy/<batch>` | `Pictures/Zappy/<batch>` |
+| Other files | `Downloads/Zapp` by default (changeable in the tray menu) | Videos → `Movies/Zapp`, others → `Download/Zapp` |
 | Links | open in your browser (or copied, in clipboard mode) | open in your browser |
 | Text | copied to clipboard | copied to clipboard |
+
+Each incoming photo transfer gets a new dated folder. Sending leaves the originals in place and creates no extra copy on the sending device.
 
 The tray menu also has *Copy to clipboard* mode (images go straight to your clipboard), *Open at login* and *Forget trusted devices*.
 
@@ -70,6 +73,6 @@ Every device runs a tiny HTTP server and advertises it as `_zapp._tcp` over mDNS
 
 ### If the other device is missing
 
-Open the desktop window. Under **Ready to receive**, use **Open folder** to see incoming files. On the same private Wi-Fi, tap **Connect** on Android and enter the displayed address including the port. Both devices can then find each other without multicast. If your computer changes networks, you may need to enter the new address. A guest network that blocks device-to-device traffic will still prevent transfers.
+Open the desktop window. Under **Ready to receive**, use **Zappy photos** for incoming photos or **Files** for other files. On the same private Wi-Fi, tap **Connect** on Android and enter the displayed address including the port. Both devices can then find each other without multicast. If your computer changes networks, you may need to enter the new address. A guest network that blocks device-to-device traffic will still prevent transfers.
 
 For laptop-to-phone transfers, tap **Receive in background** on Android and allow notifications. Tap an incoming notification to review the offer. Stop the receiver from its notification. For fewer prompts on a trusted private network, enable **Always accept** on the receiving device during the first transfer. Device IDs are not authenticated. Keep this off on shared or public networks.

@@ -45,7 +45,8 @@ test('sends files, a link and text after the user accepts; files verified and sa
   const seen = [];
   await sendItems({ host: '127.0.0.1', port }, phone, items, (e) => seen.push(e.type));
   assert.ok(seen.includes('accepted') && seen.at(-1) === 'done');
-  assert.ok(fs.readFileSync(path.join(saveDir, 'photo.jpg')).equals(big));
+  const [batch] = fs.readdirSync(path.join(saveDir, 'Zappy'));
+  assert.ok(fs.readFileSync(path.join(saveDir, 'Zappy', batch, 'photo.jpg')).equals(big));
   assert.strictEqual(fs.readFileSync(path.join(saveDir, 'notes.pdf'), 'utf8'), 'pdf-ish');
   assert.strictEqual(fs.statSync(path.join(saveDir, 'empty.txt')).size, 0);
   assert.deepStrictEqual(fs.readdirSync(saveDir).filter((f) => f.endsWith('.part')), []);
@@ -139,4 +140,27 @@ test('direct connection advertises the real return address without approving tra
   assert.deepEqual(nearby, [{ ...phone, host: '127.0.0.1', port: 45678 }]);
   assert.equal(trustedIds.size, 0);
   await assert.rejects(sendItems({ host: '127.0.0.1', port }, phone, await prepareItems([{ text: 'test' }])), /busy/);
+});
+
+test('only incoming photos go to Zappy, grouped per transfer with distinct filenames', async t => {
+  const { server, port, saveDir } = await setup({ trusted: true });
+  t.after(() => server.stop());
+  const src = tmpdir('pictures');
+  const input = path.join(src, 'one.heic');
+  fs.writeFileSync(input, 'original');
+  const photos = await prepareItems([{ path: input }, { path: input }]);
+  photos[0].mime = 'application/octet-stream';
+  const root = tmpdir('custom');
+  server.photoDir = path.join(root, 'Zappy');
+  for (let i = 0; i < 2; i++) await sendItems({ host: '127.0.0.1', port }, phone, photos);
+  const batches = fs.readdirSync(server.photoDir);
+  assert.equal(batches.length, 2);
+  for (const batch of batches) {
+    assert.match(batch, /^\d{4}-\d\d-\d\d \d\d-\d\d-\d\d - [a-f0-9]{8}$/);
+    const folder = path.join(server.photoDir, batch);
+    assert.deepEqual(fs.readdirSync(folder).sort(), ['one (1).heic', 'one.heic']);
+    assert.equal(fs.readFileSync(path.join(folder, 'one.heic'), 'utf8'), 'original');
+  }
+  assert.deepEqual(fs.readdirSync(src), ['one.heic']);
+  assert.deepEqual(fs.readdirSync(saveDir), []);
 });

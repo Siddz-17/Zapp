@@ -85,10 +85,10 @@ footer { display: flex; flex-direction: column; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .paper { transition: none; } }
 .receive { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 12px 14px; font-size: 13px; }
 .receive .row { justify-content: space-between; }
-.receive .row > div { min-width: 0; }
+.receive .row > div { min-width: 0; flex: 1; }
 .receive h2 { color: var(--zap); margin: 0 0 4px; }
 #folder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-#open-folder { flex: none; font-size: 12px; }
+#open-folder, #open-photos { flex: none; font-size: 12px; padding: 8px; }
 #address { color: #bbbfc5; font-size: 12px; margin-top: 8px; user-select: text; overflow-wrap: anywhere; }
 body { overflow-y: auto; }
 .stage-wrap { min-height: 285px; }

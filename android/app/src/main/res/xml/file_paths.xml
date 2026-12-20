@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="updates" path="updates/" />
     <external-path name="zapp" path="Download/Zapp/" />
+    <external-path name="zappy_photos" path="Pictures/Zappy/" />
 </paths>

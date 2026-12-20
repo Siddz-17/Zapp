@@ -35,6 +35,9 @@ interface ReceiverHost {
 class ZappServer(private val host: ReceiverHost, private val saver: Saver) : NanoHTTPD(0) {
 
     class Session(val id: String, val token: String, val sender: Device, val items: List<OfferItem>) {
+        val photoBatch = java.time.LocalDateTime.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss", java.util.Locale.ROOT)) +
+            " - " + id.take(8)
         val received: MutableSet<String> = ConcurrentHashMap.newKeySet()
         @Volatile var done = false
     }
@@ -100,7 +103,7 @@ class ZappServer(private val host: ReceiverHost, private val saver: Saver) : Nan
         val len = http.headers["content-length"]?.toLongOrNull()
         if (len != item.size) return json(422, JSONObject().put("error", "size mismatch"))
 
-        val target = saver.create(item.name, item.mime)
+        val target = saver.create(item.name, item.mime, s.photoBatch)
         val md = MessageDigest.getInstance("SHA-256")
         var bytes = 0L
         var lastEmit = 0L

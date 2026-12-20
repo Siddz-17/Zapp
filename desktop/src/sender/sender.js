@@ -186,8 +186,10 @@ function showReceiver(info) {
   $('folder').title = info.folder;
   $('address').textContent = info.addresses.length ? 'Connect via ' + info.addresses.join(' or ') : 'Connect to Wi-Fi to receive';
 }
-$('open-folder').onclick = async () => {
-  try { $('status').textContent = await window.zapp.invoke('sender:open-folder'); }
+$('open-folder').onclick = () => openFolder('files');
+$('open-photos').onclick = () => openFolder('photos');
+async function openFolder(kind) {
+  try { $('status').textContent = await window.zapp.invoke('sender:open-folder', kind); }
   catch { $('status').textContent = 'Could not open the received folder'; }
 };
 window.zapp.on('sender:receiver', info => { showReceiver(info); renderPeers(); });
