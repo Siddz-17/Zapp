@@ -73,7 +73,9 @@ function buildPaper(stack, item) {
 
   const grip = h('div', 'grip');
   grip.append(h('span', 'from', `from ${stack.sender.name}`));
-  const x = h('button', 'x', '×'); x.title = 'Dismiss';
+  const x = h('button', 'x', '×');
+  x.title = 'Dismiss without deleting files';
+  x.setAttribute('aria-label', 'Dismiss transfer');
   x.addEventListener('click', (e) => { e.stopPropagation(); removeStack(stack); });
   grip.append(x);
   attachMove(grip, stack);
@@ -183,9 +185,10 @@ function createStack({ sessionId, sender, items }) {
         entry.el.append(paperActions(stack, entry));
       }
     }
+    if (i > 0) entry.el.inert = true;
     el.append(entry.el);
   });
-  if (multi) el.append(h('div', 'count', String(list.length)));
+  if (multi) list[0].el.querySelector('.x').before(h('span', 'count', String(list.length)));
 
   desk.append(el);
   stacks.set(sessionId, stack);
@@ -220,7 +223,10 @@ function removeStack(stack) {
   setTimeout(() => setInteractive(false), 240);
 }
 
-function updateClearAll() { clearAll.hidden = stacks.size < 2; }
+function updateClearAll() {
+  clearAll.hidden = stacks.size === 0;
+  clearAll.textContent = stacks.size === 1 ? 'Dismiss' : 'Dismiss all';
+}
 clearAll.addEventListener('click', () => { for (const s of [...stacks.values()]) removeStack(s); });
 
 function attachMove(handle, stack) {
@@ -287,7 +293,13 @@ function closeRibbon() {
   ribbon.el.remove(); ribbon.scrim.remove(); ribbon = null;
   setInteractive(false);
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRibbon(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.repeat) return;
+  if (ribbon) return closeRibbon();
+  const stack = [...stacks.values()].find(s => s.el.contains(document.activeElement) || s.el.matches(':hover'));
+  if (stack) removeStack(stack);
+  else if (stacks.size === 1) removeStack(stacks.values().next().value);
+});
 
 /* ---------- offers ---------- */
 function showOffer(o) {
