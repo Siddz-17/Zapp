@@ -96,6 +96,7 @@ class ZappViewModel(app: Application) : AndroidViewModel(app) {
                         SendEvent.Done -> SendState.Sent(peer.name)
                     }
                 }
+                core.remember(peer)
                 _picks.value = emptyList()
                 delay(2500)
                 if (_send.value is SendState.Sent) _send.value = SendState.Idle

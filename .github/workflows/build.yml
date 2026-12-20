@@ -3,9 +3,14 @@ name: Build Zapp
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ZAPP_BUILD: ${{ github.run_number }}
 
 jobs:
   android:
@@ -22,7 +27,17 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
+      - name: Configure release signing
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          STORE: ${{ secrets.ZAPP_ANDROID_STORE }}
+        run: |
+          test -n "$STORE"
+          echo "$STORE" | base64 --decode > "$RUNNER_TEMP/zapp.p12"
+          echo "ZAPP_STORE=$RUNNER_TEMP/zapp.p12" >> "$GITHUB_ENV"
       - name: Build APK
+        env:
+          ZAPP_ANDROID_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ZAPP_ANDROID_PASSWORD || '' }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
@@ -40,7 +55,9 @@ jobs:
         include:
           - os: macos-latest
             target: --mac
-            files: desktop/dist/*.dmg
+            files: |
+              desktop/dist/*.dmg
+              desktop/dist/*.zip
           - os: windows-latest
             target: --win
             files: desktop/dist/*.exe
@@ -59,7 +76,14 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npm test
+      - run: npm version 1.1.${{ github.run_number }} --no-git-tag-version
       - run: npx electron-builder ${{ matrix.target }} --publish never
+      - if: runner.os == 'macOS'
+        run: |
+          ditto -c -k --keepParent dist/mac/Zapp.app dist/Zapp-x64.zip
+          ditto -c -k --keepParent dist/mac-arm64/Zapp.app dist/Zapp-arm64.zip
+      - if: runner.os == 'Windows'
+        run: Move-Item -Path "dist/*.exe" -Destination "dist/Zapp-Windows.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Zapp-${{ runner.os }}
@@ -67,7 +91,7 @@ jobs:
 
   release:
     name: GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [android, desktop]
     runs-on: ubuntu-latest
     permissions:
@@ -77,6 +101,25 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Sign desktop update manifest
+        working-directory: out
+        env:
+          UPDATE_KEY: ${{ secrets.ZAPP_UPDATE_KEY }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const hashes = {};
+          for (const file of ['Zapp-arm64.zip', 'Zapp-x64.zip', 'Zapp-Windows.exe']) {
+            hashes[file] = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          }
+          const body = Buffer.from(JSON.stringify({ tag: 'v1.1.' + process.env.ZAPP_BUILD, hashes }));
+          fs.writeFileSync('update.json', body);
+          fs.writeFileSync('update.json.sig', crypto.sign(null, body, process.env.UPDATE_KEY).toString('base64'));
+          JS
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v1.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           files: out/*

@@ -47,7 +47,7 @@ class ZappClient(private val context: Context) {
         return Pick.FileUri(uri, sanitizeName(name), mime, size)
     }
 
-    suspend fun send(peer: Peer, me: Device, picks: List<Pick>, onEvent: (SendEvent) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun send(peer: Peer, me: Device, picks: List<Pick>, beforeOffer: suspend () -> Unit = {}, onEvent: (SendEvent) -> Unit) = withContext(Dispatchers.IO) {
         // 1) prepare: hash every file first so the receiver can verify the original arrived intact
         val items = ArrayList<OfferItem>()
         val uris = HashMap<String, Uri>()
@@ -67,6 +67,8 @@ class ZappClient(private val context: Context) {
         if (items.isEmpty()) throw SendException("Nothing to send")
 
         // 2) offer and wait for the other side to accept
+        beforeOffer()
+        ensureActive()
         onEvent(SendEvent.Waiting)
         val offerRes = post(peer, "/offer", Offer(me, items).toJson().toString(), readTimeoutMs = 75_000)
         if (!offerRes.optBoolean("accepted")) {
@@ -98,13 +100,14 @@ class ZappClient(private val context: Context) {
         onEvent(SendEvent.Done)
     }
 
-    private fun hash(uri: Uri): Pair<String, Long> {
+    private suspend fun hash(uri: Uri): Pair<String, Long> {
         val md = MessageDigest.getInstance("SHA-256")
         var size = 0L
         val input = context.contentResolver.openInputStream(uri) ?: throw SendException("Can't read a file")
         input.use {
             val buf = ByteArray(64 * 1024)
             while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val n = it.read(buf)
                 if (n < 0) break
                 md.update(buf, 0, n); size += n
@@ -113,7 +116,7 @@ class ZappClient(private val context: Context) {
         return md.digest().joinToString("") { "%02x".format(it) } to size
     }
 
-    private fun upload(peer: Peer, sid: String, token: String, item: OfferItem, uri: Uri, onBytes: (Long) -> Unit) {
+    private suspend fun upload(peer: Peer, sid: String, token: String, item: OfferItem, uri: Uri, onBytes: (Long) -> Unit) {
         val conn = open(peer, "/upload/$sid/${item.id}", "PUT", token, readTimeoutMs = 120_000)
         conn.setRequestProperty("Content-Type", "application/octet-stream")
         conn.setFixedLengthStreamingMode(item.size)
@@ -125,6 +128,7 @@ class ZappClient(private val context: Context) {
                     var done = 0L
                     var last = 0L
                     while (input.read(buf).also { n = it } >= 0) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         out.write(buf, 0, n); done += n
                         val now = System.currentTimeMillis()
                         if (now - last > 100) { last = now; onBytes(done) }

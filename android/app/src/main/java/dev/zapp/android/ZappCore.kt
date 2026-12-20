@@ -47,6 +47,13 @@ class ZappCore(private val app: Application) : ReceiverHost {
         platform = "android",
     )
 
+    val lastComputer get() = prefs.getString("computer", null)
+    fun remember(peer: dev.zapp.android.net.Peer) {
+        if (peer.platform in listOf("mac", "windows")) prefs.edit()
+            .putString("computer", peer.id).putString("computerName", peer.name).apply()
+    }
+    val computerName get() = prefs.getString("computerName", null) ?: "your computer"
+
     val discovery = Discovery(app, me)
     private val saver = Saver(app)
     private var server: ZappServer? = null
@@ -62,8 +69,10 @@ class ZappCore(private val app: Application) : ReceiverHost {
 
     private val sessionUrls = HashMap<String, MutableList<String>>()
 
+    private var users = 0
     @Synchronized
     fun start() {
+        users++
         if (server != null) return
         val s = ZappServer(this, saver)
         s.start(60_000, true)
@@ -73,6 +82,7 @@ class ZappCore(private val app: Application) : ReceiverHost {
 
     @Synchronized
     fun stop() {
+        if (--users > 0) return
         discovery.stop()
         server?.stop()
         server = null

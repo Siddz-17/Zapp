@@ -55,6 +55,7 @@ app.whenReady().then(async () => {
 
   createOverlay();
   createTray();
+  require('./updates').watchUpdates(app, Notification);
 
   screen.on('display-metrics-changed', positionOverlay);
   screen.on('display-added', positionOverlay);

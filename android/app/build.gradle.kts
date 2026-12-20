@@ -12,16 +12,22 @@ android {
         applicationId = "dev.zapp.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = System.getenv("ZAPP_BUILD")?.toInt() ?: 1
+        versionName = "1.1.$versionCode"
     }
 
+    val releaseStore = System.getenv("ZAPP_STORE")
+    if (releaseStore != null) signingConfigs.create("distribution") {
+        storeFile = file(releaseStore)
+        storeType = "PKCS12"
+        storePassword = System.getenv("ZAPP_ANDROID_PASSWORD")
+        keyAlias = "zapp"
+        keyPassword = storePassword
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the CI-built APK installs straight away.
-            // Replace with your own keystore before publishing to the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseStore == null) "debug" else "distribution")
         }
     }
     compileOptions {
