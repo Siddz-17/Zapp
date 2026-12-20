@@ -55,6 +55,11 @@ app.whenReady().then(async () => {
 
   createOverlay();
   createTray();
+  if (PLATFORM === 'mac') {
+    // Finder and Dock reopen the existing process, even with the overlay still visible.
+    app.on('activate', () => openSender());
+    if (!app.getLoginItemSettings().wasOpenedAtLogin) openSender();
+  }
   require('./updates').watchUpdates(app, Notification);
 
   screen.on('display-metrics-changed', positionOverlay);
@@ -244,6 +249,7 @@ function isInsideSaveDir(p) {
 
 function openSender(initialPaths = []) {
   if (senderWin && !senderWin.isDestroyed()) {
+    if (senderWin.isMinimized()) senderWin.restore();
     senderWin.show(); senderWin.focus();
     if (initialPaths.length) send(senderWin, 'sender:add-paths', initialPaths.map(fileInfo).filter(Boolean));
     return;
