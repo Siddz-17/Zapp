@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/core.test.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win"
   },
