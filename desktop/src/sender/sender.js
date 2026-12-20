@@ -1,6 +1,5 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
-if (window.zapp.platform === 'darwin') document.body.classList.add('mac');
 
 let peers = [];
 let selected = null;

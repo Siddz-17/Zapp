@@ -296,7 +296,7 @@ function openSender(initialPaths = []) {
     width: 440, height: 760, minWidth: 380, minHeight: 660,
     title: 'Zapp',
     backgroundColor: '#0E0F12',
-    titleBarStyle: PLATFORM === 'mac' ? 'hiddenInset' : 'default',
+    minimizable: true,
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -376,6 +376,9 @@ function rebuildTrayMenu() {
   const menu = Menu.buildFromTemplate([
     { label: `Zapp · ${settings.get('name')}`, enabled: false },
     { label: 'Send to a device…', click: () => openSender() },
+    { label: 'Hide Zapp window', visible: PLATFORM === 'mac', click: () => {
+      if (senderWin && !senderWin.isDestroyed()) senderWin.hide();
+    } },
     {
       label: peers.length ? `Nearby (${peers.length})` : 'No devices nearby yet',
       enabled: peers.length > 0,
